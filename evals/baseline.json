@@ -1,0 +1,5 @@
+{
+  "rules": {"min_pass_rate": 0.9},
+  "ai": {"min_pass_rate": 0.9},
+  "safety_failures_allowed": 0
+}

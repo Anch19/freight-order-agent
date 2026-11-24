@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:   # lets you start the optional AI eval job by hand
+
+jobs:
+  test:
+    # Unit tests + the rules-path eval suite. Free, deterministic, runs on
+    # every push. The eval step fails the build if the pass rate drops below
+    # evals/baseline.json or any safety check fails (the regression gate).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - run: python -m evals.run_evals --mode rules
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report-rules
+          path: evals/results/
+
+  ai-evals:
+    # Optional: the AI path costs money per request and is not fully
+    # deterministic, so it only runs when started by hand and only if the
+    # repository has an ANTHROPIC_API_KEY secret.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: AI evals
+        if: env.ANTHROPIC_API_KEY != ''
+        run: python -m evals.run_evals --mode ai --repeat 3
+      - name: Skip note
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "AI evals skipped - add an ANTHROPIC_API_KEY repository secret to enable them."
+      - uses: actions/upload-artifact@v4
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        with:
+          name: eval-report-ai
+          path: evals/results/
