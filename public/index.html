@@ -624,6 +624,14 @@
         if (out.message && out.status !== "planned") reasons.push(out.message);
         return { text: text, reasons: reasons };
       }
+      case "safety_net": {
+        // Whole-text scan: hazard words the cargo lines do not account for.
+        const unmatched = Array.isArray(out.unmatched) ? out.unmatched.map(String) : [];
+        const text = unmatched.length
+          ? "Found " + unmatched.join(", ") + " in the text but not in the cargo → specialist review"
+          : "Every hazard word in the text is tied to a cargo line";
+        return { text: text, reasons: [] };
+      }
       default:
         return { text: out.status ? "Status: " + out.status : "Done", reasons: [] };
     }
