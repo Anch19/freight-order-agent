@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freight Order Agent</title>
+<meta name="description" content="Type a shipping request. Deterministic tools plan it; AI (optional) understands it.">
+<style>
+  /* ---------- Colours: one set for light mode, one for dark mode ---------- */
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f7;
+    --surface: #ffffff;
+    --surface-2: #f2f4f6;
+    --border: #d9dee3;
+    --text: #1d2d3e;
+    --muted: #5b6d80;
+    --accent: #0a6ed1;
+    --accent-text: #ffffff;
+    --focus: #0a6ed1;
+
+    --ok: #107e3e;       --ok-bg: #e7f4ec;
+    --info: #8a4b00;     --info-bg: #fdf1e1;
+    --bad: #b00020;      --bad-bg: #fbe9ec;
+    --review: #6a3ab2;   --review-bg: #f1eafb;
+    --neutral: #4f5f70;  --neutral-bg: #eceff2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11161b;
+      --surface: #1b2128;
+      --surface-2: #222a32;
+      --border: #313b46;
+      --text: #e6ebf0;
+      --muted: #9aa9b8;
+      --accent: #4aa8ff;
+      --accent-text: #0b1520;
+      --focus: #7cc0ff;
+
+      --ok: #63c98a;       --ok-bg: #16301f;
+      --info: #f0b562;     --info-bg: #33260f;
+      --bad: #ff8a95;      --bad-bg: #3a1a1f;
+      --review: #c4a2f5;   --review-bg: #2a2140;
+      --neutral: #b3c0cc;  --neutral-bg: #262e37;
+    }
+  }
+
+  /* ---------- Base ---------- */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* ---------- Header ---------- */
+  header { padding: 32px 0 20px; }
+  .title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+  h1 { margin: 0; font-size: 1.6rem; font-weight: 650; letter-spacing: -0.01em; }
+  .subtitle { margin: 6px 0 0; color: var(--muted); }
+  .repo-link { font-size: 0.9rem; white-space: nowrap; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  /* ---------- Form ---------- */
+  label.field-label { display: block; font-weight: 600; margin-bottom: 6px; }
+  textarea {
+    display: block; width: 100%; min-height: 110px; resize: vertical;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text); font: inherit;
+  }
+  textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+  #char-count { white-space: nowrap; }
+  .below-text { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; font-size: 0.85rem; color: var(--muted); }
+
+  .examples { margin: 14px 0 4px; }
+  .examples-label { font-size: 0.85rem; color: var(--muted); margin: 0 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 0.875rem; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 16px; }
+  fieldset.modes { border: 0; margin: 0; padding: 0; min-width: 0; }
+  fieldset.modes legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+  .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg { position: relative; }
+  .seg input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 7px 14px; font-size: 0.9rem; background: var(--surface); }
+  .seg + .seg span { border-left: 1px solid var(--border); }
+  .seg input:checked + span { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .seg input:disabled { cursor: not-allowed; }
+  .seg input:disabled + span { color: var(--muted); opacity: 0.6; text-decoration: line-through; }
+  .hint { margin: 6px 0 0; font-size: 0.85rem; color: var(--muted); }
+
+  button.primary {
+    background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px;
+    padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button.primary:disabled { opacity: 0.6; cursor: progress; }
+  .kbd-hint { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 4px; text-align: right; }
+
+  /* ---------- Result ---------- */
+  .result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: 0.85rem; font-weight: 650; border: 1px solid currentColor;
+  }
+  .badge.planned      { color: var(--ok);      background: var(--ok-bg); }
+  .badge.needs_info   { color: var(--info);    background: var(--info-bg); }
+  .badge.rejected     { color: var(--bad);     background: var(--bad-bg); }
+  .badge.needs_review { color: var(--review);  background: var(--review-bg); }
+  .badge.no_carrier, .badge.unknown { color: var(--neutral); background: var(--neutral-bg); }
+  .badge.mode { color: var(--muted); background: transparent; border-color: var(--border); font-weight: 500; }
+  .message { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+
+  h2 { font-size: 1rem; margin: 22px 0 8px; }
+  dl.order { margin: 0; display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; border-top: 1px solid var(--border); }
+  dl.order .row { display: contents; }
+  dl.order dt, dl.order dd { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  dl.order dt { color: var(--muted); padding-right: 16px; }
+  dl.order dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  dl.order ul { margin: 0; padding-left: 18px; }
+  .small { font-size: 0.85rem; color: var(--muted); }
+
+  table.costs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.costs th, table.costs td { padding: 7px 0; border-bottom: 1px solid var(--border); text-align: left; }
+  table.costs td.num, table.costs th.num { text-align: right; }
+  table.costs tfoot th, table.costs tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--text); }
+
+  ul.assumptions { margin: 0; padding-left: 20px; }
+
+  details.trace { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 14px; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  ol.steps { margin: 12px 0 0; padding-left: 0; list-style: none; counter-reset: step; }
+  ol.steps > li { counter-increment: step; position: relative; padding: 10px 0 10px 38px; border-bottom: 1px solid var(--border); }
+  ol.steps > li::before {
+    content: counter(step); position: absolute; left: 0; top: 10px;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border);
+    text-align: center; line-height: 24px; font-size: 0.8rem; font-weight: 600;
+  }
+  .tool-name { font-size: 0.9rem; font-weight: 600; }
+  .step-summary { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .step-reasons { margin: 4px 0 0; padding-left: 18px; font-size: 0.9rem; color: var(--muted); }
+  details.raw { margin-top: 6px; }
+  details.raw > summary { font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+  details.raw pre {
+    margin: 6px 0 0; padding: 10px; max-height: 320px; overflow: auto;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; font-size: 0.8rem;
+  }
+
+  .card.error { border-color: var(--bad); }
+  .card.error p { margin: 0; color: var(--bad); }
+  .placeholder { color: var(--muted); margin: 0; }
+
+  footer { padding: 8px 0 40px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+  @media (max-width: 560px) {
+    header { padding-top: 22px; }
+    h1 { font-size: 1.4rem; }
+    .card { padding: 16px; }
+    dl.order { grid-template-columns: 1fr; }
+    dl.order dt { padding-bottom: 0; border-bottom: 0; font-size: 0.85rem; }
+    dl.order dd { padding-top: 2px; }
+    .controls { flex-direction: column; align-items: stretch; }
+    button.primary { width: 100%; }
+    .kbd-hint { text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title-row">
+      <h1>Freight Order Agent</h1>
+      <a class="repo-link" id="repo-link" href="#" target="_blank" rel="noopener">How it works</a>
+    </div>
+    <p class="subtitle">Type a shipping request. Deterministic tools plan it; AI (optional) understands it.</p>
+  </header>
+
+  <main>
+    <form class="card" id="plan-form" novalidate>
+      <label class="field-label" for="request-text">Shipping request</label>
+      <textarea id="request-text" name="text" maxlength="2000" required
+        aria-describedby="char-count"
+        placeholder="e.g. Ship 12 pallets of paint from Saarbrücken to Lyon by Friday"></textarea>
+      <div class="below-text">
+        <span>Cities, number of pallets, what it is, and (optional) weight and deadline.</span>
+        <span id="char-count">0 / 2000</span>
+      </div>
+
+      <div class="examples">
+        <p class="examples-label" id="examples-label">Try an example:</p>
+        <div class="chips" id="examples" role="group" aria-labelledby="examples-label"></div>
+      </div>
+
+      <div class="controls">
+        <fieldset class="modes">
+          <legend>Mode</legend>
+          <div class="segmented">
+            <label class="seg"><input type="radio" name="mode" value="auto" checked><span>Auto</span></label>
+            <label class="seg"><input type="radio" name="mode" value="rules"><span>Rules only</span></label>
+            <label class="seg" id="ai-label"><input type="radio" name="mode" value="ai" id="mode-ai"><span>AI</span></label>
+          </div>
+          <p class="hint" id="mode-hint">Auto uses the AI path when it is configured, otherwise the rules path.</p>
+        </fieldset>
+        <div>
+          <button type="submit" class="primary" id="submit-btn">Plan shipment</button>
+          <span class="kbd-hint">or press Ctrl / ⌘ + Enter</span>
+        </div>
+      </div>
+    </form>
+
+    <section id="result" aria-live="polite" aria-label="Result">
+      <div class="card"><p class="placeholder">The plan will appear here.</p></div>
+    </section>
+  </main>
+
+  <footer>Fictional carriers and simplified ADR rules — a learning project, not a compliance tool.</footer>
+</div>
+
+<script>
+  // ---------------------------------------------------------------------
+  // Settings
+  // ---------------------------------------------------------------------
+  const REPO_URL = "https://github.com/Anch19/freight-order-agent";
+  const API_URL = "/api/plan";
+  const MAX_CHARS = 2000;
+
+  const EXAMPLES = [
+    { label: "Paint to Lyon", text: "Ship 12 pallets of paint, 2.5 tonnes, from Saarbrücken to Lyon within 5 days" },
+    { label: "Big load (semi-trailer)", text: "Move 28 pallets of machine parts, 14 tonnes, from Hamburg to Munich within 4 days" },
+    { label: "Food + pesticide", text: "Ship 10 pallets of flour and 4 pallets of pesticide from Frankfurt to Paris" },
+    { label: "Fireworks + paint", text: "Send 5 pallets of fireworks and 3 pallets of paint from Stuttgart to Vienna" },
+    { label: "To Zurich (customs)", text: "Ship 8 pallets of office chairs from Munich to Zurich within 3 days" },
+    { label: "Missing destination", text: "Ship 6 pallets of bicycles from Berlin" },
+  ];
+
+  const STATUS_LABELS = {
+    planned: "Planned",
+    needs_info: "Needs more info",
+    rejected: "Rejected for safety",
+    needs_review: "Needs specialist review",
+    no_carrier: "No carrier available",
+  };
+
+  const MODE_LABELS = { rules: "Rules path — no AI", ai: "AI path — Claude" };
+
+  const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+  const num = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+
+  // ---------------------------------------------------------------------
+  // Page elements
+  // ---------------------------------------------------------------------
+  const form = document.getElementById("plan-form");
+  const textArea = document.getElementById("request-text");
+  const charCount = document.getElementById("char-count");
+  const submitBtn = document.getElementById("submit-btn");
+  const resultBox = document.getElementById("result");
+  const aiRadio = document.getElementById("mode-ai");
+  const aiLabel = document.getElementById("ai-label");
+  const modeHint = document.getElementById("mode-hint");
+
+  // ---------------------------------------------------------------------
+  // Small helpers. Text always goes in with textContent, never innerHTML,
+  // so nothing typed by a user or returned by the API can become HTML.
+  // ---------------------------------------------------------------------
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function days(n) {
+    return n === 1 ? "1 day" : num.format(n) + " days";
+  }
+
+  function isNumber(x) {
+    return typeof x === "number" && Number.isFinite(x);
+  }
+
+  function percent(x) {
+    // 0.95 -> "95 %"; also accepts a value that is already a percentage.
+    return Math.round(x <= 1 ? x * 100 : x) + " %";
+  }
+
+  function updateCount() {
+    charCount.textContent = textArea.value.length + " / " + MAX_CHARS;
+  }
+
+  // ---------------------------------------------------------------------
+  // Setup
+  // ---------------------------------------------------------------------
+  document.getElementById("repo-link").href = REPO_URL;
+
+  const chipBox = document.getElementById("examples");
+  for (const example of EXAMPLES) {
+    const chip = el("button", "chip", example.label);
+    chip.type = "button";
+    chip.title = example.text;
+    chip.addEventListener("click", () => {
+      textArea.value = example.text;
+      updateCount();
+      textArea.focus();
+    });
+    chipBox.append(chip);
+  }
+
+  textArea.addEventListener("input", updateCount);
+
+  // Ctrl+Enter (Windows/Linux) or Cmd+Enter (Mac) submits the form.
+  textArea.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      if (!submitBtn.disabled) submitBtn.click();
+    }
+  });
+
+  // Ask the server whether the AI path is switched on.
+  fetch(API_URL)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((info) => {
+      if (info && info.ai_available === false) {
+        aiRadio.disabled = true;
+        aiLabel.title = "Not configured on this deployment";
+        modeHint.textContent = "AI is not configured on this deployment, so Auto uses the rules path.";
+      }
+    })
+    .catch(() => { /* Not critical: the planner falls back to rules anyway. */ });
+
+  form.addEventListener("submit", onSubmit);
+
+  // ---------------------------------------------------------------------
+  // Sending the request
+  // ---------------------------------------------------------------------
+  async function onSubmit(event) {
+    event.preventDefault();
+    const text = textArea.value.trim();
+    if (!text) {
+      showError("Please type a shipping request first.");
+      textArea.focus();
+      return;
+    }
+    const mode = form.querySelector('input[name="mode"]:checked').value;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Planning…";
+    resultBox.setAttribute("aria-busy", "true");
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text, mode: mode }),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+
+      if (!res.ok) {
+        const reason = data && data.error ? data.error : "The server answered with status " + res.status + ".";
+        showError(reason);
+      } else if (!data || typeof data !== "object") {
+        showError("The server sent an answer this page cannot read.");
+      } else {
+        showResult(data);
+      }
+    } catch (e) {
+      showError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Plan shipment";
+      resultBox.removeAttribute("aria-busy");
+    }
+  }
+
+  function showError(message) {
+    const card = el("div", "card error");
+    card.append(el("p", "", message));
+    resultBox.replaceChildren(card);
+  }
+
+  // ---------------------------------------------------------------------
+  // Showing the result
+  // ---------------------------------------------------------------------
+  function showResult(result) {
+    const card = el("article", "card");
+
+    // Status badge, mode badge, message.
+    const head = el("div", "result-head");
+    const status = STATUS_LABELS[result.status] ? result.status : "unknown";
+    head.append(el("span", "badge " + status, STATUS_LABELS[status] || "Status: " + result.status));
+    if (MODE_LABELS[result.mode]) head.append(el("span", "badge mode", MODE_LABELS[result.mode]));
+    card.append(head);
+    card.append(el("p", "message", result.message || ""));
+
+    // Freight order + costs (only when planned).
+    const order = result.freight_order;
+    if (result.status === "planned" && order) {
+      card.append(el("h2", "", "Freight order"));
+      card.append(orderGrid(order));
+      if (order.cost_breakdown) {
+        card.append(el("h2", "", "Cost breakdown"));
+        card.append(costTable(order.cost_breakdown));
+      }
+    }
+
+    // Assumptions.
+    if (Array.isArray(result.assumptions) && result.assumptions.length > 0) {
+      card.append(el("h2", "", "Assumptions"));
+      const list = el("ul", "assumptions");
+      for (const a of result.assumptions) list.append(el("li", "", a));
+      card.append(list);
+    }
+
+    // How it decided.
+    if (Array.isArray(result.trace) && result.trace.length > 0) {
+      card.append(traceDetails(result.trace));
+    }
+
+    resultBox.replaceChildren(card);
+  }
+
+  function addRow(dl, label, value) {
+    const row = el("div", "row");
+    row.append(el("dt", "", label));
+    const dd = el("dd");
+    if (value instanceof Node) dd.append(value);
+    else dd.textContent = value;
+    row.append(dd);
+    dl.append(row);
+  }
+
+  function orderGrid(o) {
+    const dl = el("dl", "order");
+    addRow(dl, "Order ID", o.id);
+    addRow(dl, "Route", o.origin + " → " + o.destination);
+    if (isNumber(o.distance_km)) addRow(dl, "Distance", num.format(o.distance_km) + " km");
+
+    if (isNumber(o.eta_days)) {
+      const eta = el("span", "", "Arrives in " + days(o.eta_days) + " ");
+      const parts = [];
+      if (o.pickup_in_days === 0) parts.push("same-day pickup");
+      else if (isNumber(o.pickup_in_days)) parts.push("pickup in " + days(o.pickup_in_days));
+      if (isNumber(o.transit_days)) parts.push(days(o.transit_days) + " on the road");
+      if (parts.length) eta.append(el("span", "small", "(" + parts.join(" + ") + ")"));
+      addRow(dl, "ETA", eta);
+    }
+    if (isNumber(o.deadline_days)) addRow(dl, "Deadline", "Within " + days(o.deadline_days));
+
+    addRow(dl, "Vehicle", o.vehicle_label + " × " + o.vehicle_count);
+    addRow(dl, "Pallets", String(o.total_pallets));
+    if (isNumber(o.total_weight_kg)) {
+      addRow(dl, "Weight", num.format(o.total_weight_kg) + " kg" + (o.weight_assumed ? " (assumed)" : ""));
+    }
+    if (isNumber(o.loading_meters)) addRow(dl, "Loading meters", num.format(o.loading_meters) + " m");
+
+    let carrier = o.carrier;
+    if (isNumber(o.carrier_reliability)) carrier += " · " + percent(o.carrier_reliability) + " on time";
+    addRow(dl, "Carrier", carrier);
+
+    addRow(dl, "Dangerous goods", dangerousGoods(o));
+    addRow(dl, "Customs", o.customs_required ? "Yes — export/import declaration needed" : "No");
+    return dl;
+  }
+
+  function dangerousGoods(o) {
+    const goods = Array.isArray(o.dangerous_goods) ? o.dangerous_goods : [];
+    if (goods.length === 0) return "None";
+    const box = el("div");
+    const list = el("ul");
+    for (const g of goods) {
+      let line = (g.name || g.description || "Dangerous good");
+      const codes = [];
+      if (g.un_number) codes.push(g.un_number);
+      if (g.class) codes.push("class " + g.class);
+      if (codes.length) line += " — " + codes.join(", ");
+      if (isNumber(g.pallets)) line += " (" + g.pallets + " pallets)";
+      list.append(el("li", "", line));
+    }
+    box.append(list);
+    if (o.adr_required) box.append(el("div", "small", "ADR transport: certified carrier and 15 % surcharge."));
+    return box;
+  }
+
+  function costTable(c) {
+    const table = el("table", "costs");
+    table.append(el("caption", "sr-only", "Cost breakdown in EUR"));
+
+    const thead = el("thead");
+    const headRow = el("tr");
+    headRow.append(el("th", "", "Item"));
+    headRow.append(el("th", "num", "Amount"));
+    headRow.children[0].scope = "col";
+    headRow.children[1].scope = "col";
+    thead.append(headRow);
+    table.append(thead);
+
+    const rows = [
+      ["Base fees", c.base_fees],
+      ["Distance charge", c.distance_charge],
+      ["Dangerous-goods surcharge", c.dg_surcharge],
+      ["Customs fee", c.customs_fee],
+    ];
+    const tbody = el("tbody");
+    for (const [label, value] of rows) {
+      const tr = el("tr");
+      tr.append(el("td", "", label));
+      tr.append(el("td", "num", eur.format(value || 0)));
+      tbody.append(tr);
+    }
+    table.append(tbody);
+
+    const tfoot = el("tfoot");
+    const totalRow = el("tr");
+    const th = el("th", "", "Total");
+    th.scope = "row";
+    totalRow.append(th);
+    totalRow.append(el("td", "num", eur.format(c.total || 0)));
+    tfoot.append(totalRow);
+    table.append(tfoot);
+    return table;
+  }
+
+  // ---------------------------------------------------------------------
+  // "How it decided": one line per tool call, raw JSON on request
+  // ---------------------------------------------------------------------
+  function traceDetails(trace) {
+    const details = el("details", "trace");
+    details.append(el("summary", "", "How it decided (" + trace.length + " steps)"));
+    const list = el("ol", "steps");
+    for (const step of trace) {
+      const item = el("li");
+      item.append(el("code", "tool-name mono", step.tool || "step"));
+      const summary = summarizeStep(step);
+      item.append(el("p", "step-summary", summary.text));
+      if (summary.reasons.length) {
+        const reasons = el("ul", "step-reasons");
+        for (const r of summary.reasons) reasons.append(el("li", "", r));
+        item.append(reasons);
+      }
+      const raw = el("details", "raw");
+      raw.append(el("summary", "", "Raw input and output"));
+      raw.append(el("pre", "", JSON.stringify({ input: step.input, output: step.output }, null, 2)));
+      item.append(raw);
+      list.append(item);
+    }
+    details.append(list);
+    return details;
+  }
+
+  // Returns { text: "one line", reasons: ["extra line", ...] }.
+  function summarizeStep(step) {
+    const input = step.input || {};
+    const out = step.output || {};
+    if (out.error) return { text: "Stopped: " + out.error, reasons: [] };
+
+    switch (step.tool) {
+      case "understand_request": {
+        const items = Array.isArray(out.items) ? out.items : [];
+        const cargo = items.map((i) => i.pallets + " × " + (i.description || "pallets")).join(", ");
+        let text = (out.origin || "?") + " → " + (out.destination || "?");
+        text += cargo ? ": " + cargo : ": no cargo found";
+        if (isNumber(out.total_weight_kg)) text += ", " + num.format(out.total_weight_kg) + " kg";
+        if (isNumber(out.deadline_days)) text += ", within " + days(out.deadline_days);
+        return { text: text, reasons: [] };
+      }
+      case "lookup_route": {
+        const from = out.origin || input.origin;
+        const to = out.destination || input.destination;
+        let text = from + " → " + to;
+        if (isNumber(out.distance_km)) text += ": " + num.format(out.distance_km) + " km";
+        if (isNumber(out.transit_days)) text += ", " + days(out.transit_days);
+        text += out.customs_required ? ", customs needed" : ", no customs";
+        return { text: text, reasons: [] };
+      }
+      case "check_dangerous_goods": {
+        const verdict = out.verdict || out.status || "checked";
+        const classes = new Set();
+        const goods = Array.isArray(out.items) ? out.items : [];
+        for (const g of goods) if (g && g.class) classes.add("class " + g.class);
+        let text = "Verdict: " + verdict;
+        text += classes.size ? " (" + Array.from(classes).join(", ") + ")" : " (no dangerous goods found)";
+        const reasons = Array.isArray(out.reasons) ? out.reasons.map(String) : [];
+        return { text: text, reasons: reasons };
+      }
+      case "plan_vehicles": {
+        const pallets = isNumber(out.total_pallets) ? out.total_pallets + " pallets" : "Cargo";
+        const vehicle = out.vehicle_label || out.vehicle_type || "vehicle";
+        const count = isNumber(out.vehicle_count) ? out.vehicle_count : 1;
+        return { text: pallets + " → " + vehicle + " ×" + count, reasons: [] };
+      }
+      case "select_carrier": {
+        const feasible = Array.isArray(out.candidates) ? out.candidates.length : 0;
+        const excluded = excludedList(out.excluded);
+        let text = feasible + " feasible, " + excluded.length + " excluded";
+        if (out.selected && out.selected.name) text += " → best: " + out.selected.name;
+        return { text: text, reasons: excluded };
+      }
+      case "create_freight_order": {
+        let text = "Status: " + (out.status || "unknown");
+        if (out.freight_order && out.freight_order.id) text += " (" + out.freight_order.id + ")";
+        const reasons = [];
+        if (out.message && out.status !== "planned") reasons.push(out.message);
+        return { text: text, reasons: reasons };
+      }
+      default:
+        return { text: out.status ? "Status: " + out.status : "Done", reasons: [] };
+    }
+  }
+
+  // Turns the excluded carriers into lines like "QuickVan Kurier: has no Rigid truck (7.5 t)".
+  function excludedList(excluded) {
+    if (!Array.isArray(excluded)) return [];
+    return excluded.map((e) => (e && e.name ? e.name + ": " + e.reason : String(e)));
+  }
+</script>
+</body>
+</html>
