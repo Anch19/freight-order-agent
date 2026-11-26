@@ -4,7 +4,7 @@
 
 Turn a shipping request in plain English into a checked road-freight order: route, dangerous goods, vehicle, carrier and cost, with every step shown.
 
-> **This is the v1 Python prototype.** The current version, rebuilt in TypeScript and Next.js with a new UI, is [Freight Planner](https://github.com/Anch19/freight-planner) (live demo: https://freight-planner-ai.vercel.app). Its parity tests prove it gives the same answers as this prototype.
+**Live demo:** https://freight-order-agent-ai.vercel.app
 
 ## The problem
 

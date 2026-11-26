@@ -1,17 +1,16 @@
 # Deployment
 
-This prototype is built to run on Vercel: the static page from `public/` and one Python serverless function from `api/plan.py`. There is no build step and no web framework.
+The live demo, https://freight-order-agent-ai.vercel.app, runs on Vercel: the static page from `public/` and one Python serverless function from `api/plan.py`. There is no build step and no web framework.
 
 ## How the live demo is set up
 
 | Setting | Value |
 |---|---|
 | Vercel project | `freight-order-agent` |
-| Production URL | no longer hosted; the current version runs at https://freight-planner-ai.vercel.app |
+| Production URL | https://freight-order-agent-ai.vercel.app (public) |
 | Git connection | GitHub repository, branch `main` |
 | Production deploys | every push to `main` |
 | Preview deploys | builds for other branches and pull requests; viewing them requires a Vercel login |
-
 
 ## What gets deployed
 
@@ -64,7 +63,7 @@ The repository does not pin a Python version; Vercel uses its default Python run
 1. Push the repository to GitHub.
 2. In Vercel: **Add New → Project**, import the repository. Keep the framework preset as **Other**, and leave the build and output settings empty (the defaults).
 3. Deploy. Without an API key, the site works immediately on the rules path, at no cost.
-4. Open `https://<your-project>.vercel.app/api/plan` in a browser. You should see `{"ai_available": false, "modes": ["auto", "rules", "ai"]}`; `ai_available` becomes `true` once an API key is set.
+4. Open `https://<your-project>.vercel.app/api/plan` in a browser (for the live demo: https://freight-order-agent-ai.vercel.app/api/plan). You should see `{"ai_available": false, "modes": ["auto", "rules", "ai"]}`; `ai_available` becomes `true` once an API key is set.
 
 ## Environment variables
 
